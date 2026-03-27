@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>binny</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="hero-heading">
+          <h1>binny</h1>
+          <p class="hero-tagline">Visually determine grade bins for your course, all in the browser</p>
+        </div>
+        <p class="hero-description">
+          Upload a CSV with a <code>grades</code> column, and optionally a <code>name</code> column.
+          <br>Then, drag the cutoff lines to test out new bins.
+          <br>Everything runs locally in your browser -- nothing is sent to our servers.
+        </p>
+        <div class="dataset-meta">
+          <div class="dataset-meta-row">
+            <span class="dataset-meta-label">Data source:</span>
+            <code id="dataset-label">No CSV loaded</code>
+          </div>
+          <div class="dataset-meta-row">
+            <span class="dataset-meta-label">Number of students:</span>
+            <span class="dataset-meta-value" id="student-count">--</span>
+          </div>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <label class="button primary file-button" for="csv-input">
+          Upload CSV
+          <input id="csv-input" type="file" accept=".csv,text/csv">
+        </label>
+        <button class="button" id="load-sample-button" type="button">Load Sample CSV</button>
+        <button class="button" id="reset-button" type="button" disabled>Reset Default Cutoffs</button>
+        <button class="button" id="export-json-button" type="button" disabled>Export Current Cutoffs as JSON</button>
+      </div>
+    </section>
+
+    <section class="status-banner" id="status-banner">
+      Upload a CSV or load the sample dataset to begin.
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">Grade Distribution</h2>
+      <p class="panel-description" id="grade-plot-description">
+        Drag the orange cutoff lines left or right to re-bin the course.
+        The GPA and letter-grade distribution update immediately after each change.
+        Use Settings to switch between student dots and a histogram view.
+      </p>
+      <div id="grade-plot"></div>
+    </section>
+
+    <div class="bottom-panels" id="bottom-panels">
+      <section class="panel bottom-panel-swap-host" id="histogram-panel">
+        <h2 class="panel-title">Letter Grade Distribution</h2>
+        <div id="histogram-plot"></div>
+      </section>
+
+      <section class="panel summary-panel bottom-panel-swap-host" id="summary-panel">
+        <button
+          class="button icon-button bottom-panel-swap-button"
+          id="swap-bottom-cards-button"
+          type="button"
+          aria-label="Show GPA and Cutoffs First"
+          title="Show GPA and Cutoffs First"
+        >🔀</button>
+        <div class="summary-panel-gpa">
+          <h2 class="panel-title">Course GPA</h2>
+          <div class="gpa-primary">
+            <div class="gpa-primary-label">With chosen cutoffs</div>
+            <div class="gpa-value" id="gpa-value">--</div>
+          </div>
+          <div class="gpa-secondary">
+            <div class="gpa-secondary-label">With the default cutoffs</div>
+            <div class="gpa-secondary-value" id="gpa-default-value">--</div>
+          </div>
+        </div>
+        <div class="summary-panel-cutoffs">
+          <h2 class="panel-title">Cutoffs</h2>
+          <div class="cutoff-table-wrap" id="cutoff-table-wrap"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel settings-panel">
+      <div class="settings-panel-header">
+        <div>
+          <h2 class="panel-title">Settings</h2>
+          <p class="panel-description">
+            Switch between student dots and a histogram in the main plot, and choose
+            how many decimal places the cutoff bins use.
+          </p>
+        </div>
+      </div>
+      <div class="settings-grid">
+        <div class="setting-group" aria-labelledby="plot-mode-label">
+          <div class="setting-label" id="plot-mode-label">Main Plot Mode</div>
+          <div class="segmented-control" id="plot-mode-control" role="group" aria-label="Main Plot Mode">
+            <button class="segmented-option" type="button" data-plot-mode="dots">Student Dots</button>
+            <button class="segmented-option" type="button" data-plot-mode="histogram">Histogram</button>
+          </div>
+          <p class="setting-help">Cutoff dragging works in both views.</p>
+        </div>
+        <div class="setting-group" aria-labelledby="precision-label">
+          <div class="setting-label" id="precision-label">Cutoff Precision</div>
+          <div
+            class="segmented-control"
+            id="cutoff-precision-control"
+            role="group"
+            aria-label="Cutoff Precision"
+          >
+            <button class="segmented-option" type="button" data-cutoff-precision="1">1 Decimal</button>
+            <button class="segmented-option" type="button" data-cutoff-precision="2">2 Decimals</button>
+            <button class="segmented-option" type="button" data-cutoff-precision="3">3 Decimals</button>
+          </div>
+          <p class="setting-help">Annotations, the cutoff table, dragging, and JSON export follow this setting.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="footnote">
+      Made by <a href="https://rampure.org" target="_blank" rel="noreferrer">Suraj Rampure</a>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="column-selection-modal" hidden>
+    <div
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="column-selection-title"
+      aria-describedby="column-selection-message"
+    >
+      <div class="modal-copy">
+        <h2 class="panel-title" id="column-selection-title">Choose Columns</h2>
+        <p class="modal-message" id="column-selection-message"></p>
+      </div>
+      <div class="modal-fields">
+        <label class="modal-field" for="column-selection-grade">
+          <span class="setting-label">Grades Column</span>
+          <select class="modal-select" id="column-selection-grade"></select>
+        </label>
+        <label class="modal-field" for="column-selection-name">
+          <span class="setting-label">Names Column</span>
+          <select class="modal-select" id="column-selection-name"></select>
+        </label>
+      </div>
+      <p class="setting-help">Choose “No names provided” to use anonymous Student N hover labels.</p>
+      <div class="modal-actions">
+        <button class="button" id="column-selection-cancel-button" type="button">Cancel</button>
+        <button class="button primary" id="column-selection-apply-button" type="button">Load CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="./binny.assets/plotly-5.23.0.min.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>
